@@ -1,0 +1,1452 @@
+---
+title: "Spatial Modelling with SEM"
+author: "G1"
+date: "2025-03-09"
+output: 
+  html_document:
+    toc: true
+    toc_float: true
+    theme: united
+    highlight: tango
+    df_print: paged
+editor_options: 
+  markdown: 
+    wrap: 72
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+# I. Introduction
+
+In standard **Ordinary Least Squares (OLS)** regression, the residuals
+(errors) are assumed to be independent. However, when working with
+**spatial data** (e.g., neighborhood-level data, county-level data),
+nearby locations often share **unobserved influences**, causing the
+residuals to be **spatially autocorrelated**. The **Spatial Error Model
+(SEM)** directly addresses this issue by adding a **spatial structure**
+to the error term.
+
+### Key motivations for using an SEM:
+
+-   **Violation of OLS assumptions**: Spatially correlated errors
+    violate the **independence assumption**.
+-   **Unbiased but inefficient OLS**: OLS coefficients remain **unbiased
+    for large samples**, but their **standard errors can be
+    underestimated**, leading to **overstated statistical
+    significance**.
+-   **Unobserved spatial factors**: Omitted variables or **latent
+    spatial processes** often cluster in space, creating a **correlation
+    in the residuals** that SEM can capture.
+
+## 2. The SEM Formula
+
+The **Spatial Error Model (SEM)** introduces a spatial lag in the
+**error** term of the linear equation.
+
+By adding the **spatial lag of the residual**, the neighbors' errors
+influence the observation error. This leads to an extra parameter
+associated with the spatial lag of the error term, as shown in the
+following formulas:
+
+### 1. Outcome equation:
+
+$$
+y_i = \alpha + \sum_{j=1}^{m} \beta_j X_{ij} + u_i
+$$
+
+where:
+
+-   $y_i$ = The dependent (outcome) variable for observation $i$.
+
+-   $X_{ij}$ = The $j$-th explanatory variable for observation $i$.
+
+-   $\alpha$ = Intercept.
+
+-   $\beta_j$ = Coefficients for the explanatory variables.
+
+-   $u_i$ = The error term, which incorporates spatial autocorrelation.
+
+### 2. Spatial error structure:
+
+$$
+u_i = \lambda u_{\text{lag}-i} + \epsilon_i
+$$
+
+where:
+
+-   $\lambda$ = The spatial error coefficient (“lambda”).
+
+-   $u_{\text{lag}-i}$ = A spatially lagged error term for observation
+    $i$.
+
+-   $\epsilon_i$ = Random, i.i.d. error.
+
+------------------------------------------------------------------------
+
+## Properties of the Error Term ($\epsilon_i$)
+
+## 1. Random
+
+The error term $\epsilon_i$ captures the **unpredictable or
+unexplained** part of the variation in $y_i$ that isn’t accounted for by
+the explanatory variables $X_{ij}$ or the **spatial structure of the
+errors**. These are the **"noise" elements** that arise from:
+
+-   Factors that we **haven’t measured**.
+-   **Inherently random** fluctuations in the data.
+
+Mathematically, this means:
+
+$$
+y_i = \alpha + \sum_{j=1}^{m} \beta_j X_{ij} + u_i, \quad \text{where} \quad u_i = \lambda u_{\text{lag}-i} + \epsilon_i
+$$
+
+where $\epsilon_i$ represents the **purely random** component.
+
+## 2. i.i.d. (Independent and Identically Distributed)
+
+The error term $\epsilon_i$ is assumed to be **i.i.d.**, meaning it
+satisfies two key conditions:
+
+### **2.1 Independent**
+
+-   Each $\epsilon_i$ is **statistically independent** from the others.
+-   This means that the random error for one observation **does not
+    affect** or provide **any information** about the error in another
+    observation.
+-   Mathematically:
+
+$$
+\text{Cov}(\epsilon_i, \epsilon_j) = 0, \quad \forall i \neq j
+$$
+
+### **2.2 Identically Distributed**
+
+-   All $\epsilon_i$ come from the **same probability distribution**.
+-   They usually have:
+    -   A **mean of zero**:
+
+        $$
+        E(\epsilon_i) = 0
+        $$
+
+    -   A **constant variance** (often denoted as $\sigma^2$):
+
+        $$
+        \text{Var}(\epsilon_i) = \sigma^2
+        $$
+
+This ensures that the **error term** has the **same properties** across
+all observations, making statistical inference valid and reliable.
+
+------------------------------------------------------------------------
+
+### 3. Definition of the spatial lag of the error:
+
+$$
+u_{\text{lag}-i} = \sum_k W_{ik} u_k
+$$
+
+where:
+
+-   $W_{ik}$ = The element of the spatial weights matrix $W$, indicating
+    how location $i$ relates to location $k$.
+
+-   $u_k$ = The error term for neighbor $k$.
+
+In short, **each location’s error** ($u_i$) depends on a **weighted sum
+of the errors of its neighbors** ($u_k$) via $W$.
+
+## 3. A Simple Example
+
+Let’s imagine a scenario with **four neighborhoods**. We have: -
+**Dependent variable (**$y$): Housing prices in each neighborhood. -
+**Explanatory variable (**$X$): Median income.
+
+We suspect **unobserved local factors** (e.g., **historical zoning
+policies, local amenities, or environmental qualities**) cause
+**correlated errors** among neighboring areas. The SEM models this by
+incorporating **spatial dependence in the residuals**.
+
+### 1. Regression part:
+
+$$
+y_i = \alpha + \beta_1 X_i + u_i
+$$
+
+where: - $\beta_1$ captures the effect of **median income** on **housing
+prices**. - $u_i$ is the **residual**, which is assumed to be spatially
+correlated.
+
+### 2. Spatially correlated error:
+
+$$
+u_i = \lambda u_{\text{lag}-i} + \epsilon_i
+$$
+
+-   If $\lambda$ is significantly different from zero, it means that
+    **errors in one neighborhood are influenced by errors in its
+    neighboring neighborhoods**.
+-   $u_{\text{lag}-i}$ might be defined by:
+    -   **Contiguity** (who shares borders).
+    -   **Distance thresholds**.
+
+### 3. Interpretation:
+
+-   $\beta_1$: The effect of **median income** on **housing price**,
+    **net of spatially autocorrelated errors**.
+-   $\lambda$: How **strongly** a neighborhood’s residual is **linked to
+    the residuals of its neighbors**.
+
+## 4. SEM vs. Spatial Lag Model (SLM)
+
+### **4.1 Spatial Error Model (SEM)**:
+
+-   **Focuses on spatial correlation in the residuals**.
+-   The **outcome** $y$ depends on $X$ in the usual way, but the
+    **errors** $u$ depend on neighboring errors $u_k$.
+-   **Useful when unobserved factors or omitted variables are suspected
+    to be spatially clustered**.
+
+### **4.2 Spatial Lag Model (SLM)**:
+
+-   **Incorporates a spatial lag in the dependent variable itself**.
+-   The model includes a term:
+
+$$
+y_i = \rho \sum_{j} w_{ij} y_j + \alpha + \sum_{j=1}^{m} \beta_j X_{ij} + \epsilon_i
+$$
+
+-   This implies that each location’s $y_i$ is **directly influenced by
+    neighboring values of** $y_j$.
+-   **Often used when diffusion or "spillover" effects** occur (e.g.,
+    **property values influencing neighboring property values**).
+
+### **4.3 Key Distinction**
+
+| Feature | **Spatial Error Model (SEM)** | **Spatial Lag Model (SLM)** |
+|------------------------|------------------------|------------------------|
+| **Focus** | Spatial correlation in **residuals** | Spatial correlation in **dependent variable** |
+| **Equation Structure** | Error term depends on neighbors' errors: $u_i = \lambda u_{\text{lag}-i} + \epsilon_i$ | Dependent variable depends on neighbors' values: $y = \rho W y + X\beta + \epsilon$ |
+| **Use Case** | When **unmeasured spatial processes** affect residuals | When there is **spillover or diffusion** of effects |
+| **Correction** | Adjusts for **spatial dependence in errors** | Assumes **direct influence between dependent variables** |
+
+### **4.4 Summary**
+
+-   **SEM corrects for unmeasured spatial effects in the residuals**.
+-   **SLM assumes the dependent variable in each location is directly
+    influenced by the dependent variable in its neighbors**.
+
+# II. Theoretical Foundations of Structural Equation Modeling (SEM)
+
+In this section, we will break down the key theoretical concepts of SEM
+in a simple, easy-to-understand manner while incorporating the meuse
+dataset where necessary.
+
+**MEUSE DATASET**
+
+The meuse dataset is ideal for SEM because it contains both observed and
+latent variable indicators along with spatial coordinates.
+
+We can define Pollution as a latent variable using cadmium, copper,
+lead, and zinc,
+
+Since pollution levels are spatially dependent, meaning pollution at one
+location affects nearby locations, we use spatial lag variables to
+account for geographic influence.
+
+This allows us to model how pollution spreads geographically and how
+soil quality impacts pollution, making meuse a powerful dataset for
+analyzing spatial environmental relationships.
+
+**Install and Load the Required Packages**
+
+```{r }
+
+
+# Load the libraries
+library(sp)       # Spatial Data
+library(sf)       # Converting spatial objects
+library(spdep)    # Spatial dependencies (neighbors, weights)
+library(lavaan)   # Structural Equation Modeling
+library(dplyr)    # Data manipulation
+library(ggplot2)  # Visualization
+
+```
+
+**Load the meuse Dataset**
+
+```{r}
+data(meuse, package = "sp")  # Load the dataset from the sp package
+head(meuse)  # Check first few rows
+str(meuse)   # View structure of dataset
+
+```
+
+**Converting the meuse Dataset to an sf Object**
+
+This command converts the meuse dataset into a spatial format so that R
+recognizes it as geographic data rather than just a table of numbers.
+
+```{r}
+# Convert to sf object (simple features for spatial data)
+meuse_sf <- st_as_sf(meuse, coords = c("x", "y"), crs = 4326)
+meuse_sf
+
+```
+
+st_as_sf(meuse, ...) Converts the meuse dataset into a spatial object,
+meaning each row is now recognized as a geographic location.
+
+coords = c("x", "y") Defines which columns in meuse represent geographic
+coordinates (longitude x, latitude y).
+
+crs = 4326 Sets the Coordinate Reference System (CRS) to EPSG:4326,
+which is the system used by GPS (longitude-latitude).
+
+**Checking and cleaning data**
+
+```{r}
+sum(is.na(meuse))  # Count missing values
+
+# Remove rows with missing values
+meuse_clean <- na.omit(meuse)
+
+```
+
+### KEY CONCEPTS IN SEM:DEEPENING UNDERSTANDING
+
+**Latent vs. Observed Variables: Constructs and Their Measures**
+
+A *latent variable* is a theoretical concept that cannot be measured
+directly but can be inferred from multiple observed indicators.
+
+In spatial modeling, Pollution is an example of a latent variable
+because we cannot measure pollution directly—instead, we use indicators
+like:
+
+Cadmium levels Copper levels
+
+**Observed Variables (Recap & Elaboration)**
+
+Unlike latent variables, observed variables are directly measurable.
+
+In the meuse dataset, examples of observed variables include:
+
+Soil pH Level (pH) Organic Matter Content (om)
+
+#### ASSUMPTIONS OF SEM
+
+**Linearity**: The Relationship Between Variables Must Be Linear
+
+SEM assumes that relationships between variables are linear.
+
+If the relationship is non-linear, SEM might give biased estimates or
+poor model fit.
+
+**NORMALITY**
+
+Normality in SEM typically refers to:
+
+The normal distribution of error terms, ensuring that residuals are
+randomly distributed without systematic patterns. In Maximum Likelihood
+Estimation (MLE), normality of variables improves the efficiency of
+parameter estimates.
+
+### Understanding Spatial Weights Matrix (W) in Spatial SEM Using the Meuse Dataset
+
+The **spatial weights matrix (W)** is a key concept in **spatial
+analysis** and **spatial SEM**. It defines the **spatial relationships**
+between observations (locations) in your dataset.
+
+In **spatial SEM**, we use **W** to model how observations influence
+each other **spatially**—for example, how pollution at one location
+affects nearby locations.
+
+The spatial weights matrix 𝑊 is an n×n matrix that defines how each
+spatial location i interacts with another location j. $$
+W =
+\begin{bmatrix} 
+0 & 1 & 0 & 1 & 0 \\ 
+1 & 0 & 1 & 1 & 0 \\ 
+0 & 1 & 0 & 1 & 1 \\ 
+1 & 1 & 1 & 0 & 1 \\ 
+0 & 0 & 1 & 1 & 0 
+\end{bmatrix}
+$$ Here, 𝑤12=1(Location 1 and 2 are neighbors). 𝑤13=0 (Location 1 and 3
+are NOT neighbors). 𝑤33=0 (Diagonal is zero because a location cannot be
+its own neighbor). 𝑤45 = 1 (Location 4 and 5 are neighbors).
+
+Here, we use k-nearest neighbors (k = 4) to define the neighborhood
+structure and convert it into a weights matrix for further spatial
+analysis.
+
+```{r}
+library(spdep)
+
+# Ensure meuse_clean is an sf object
+meuse_clean <- st_as_sf(meuse_clean, coords = c("x", "y"), crs = 28992)
+
+
+
+# Define k-nearest neighbors (e.g., k = 4)
+nb <- knn2nb(knearneigh(st_coordinates(meuse_clean), k = 4))
+
+
+# Convert to a spatial weights matrix
+lw <- nb2listw(nb, style = "W")
+lw
+
+# Check the first few neighbors
+print(nb)
+
+
+```
+
+**OUTPUT**
+
+**Number of Regions**: 152 "Regions" refer to spatial observations
+(points in the Meuse dataset).
+
+Since I removed missing values
+
+(na.omit(meuse_clean)), I now have 152 spatial points. \# Number of
+Nonzero Links: 608
+
+Each spatial point (region) has connections to its nearest neighbors.
+
+"Links" = the total number of neighboring relationships between points.
+
+Since I specified k = 4, each of the 152 points should have 4 neighbors.
+
+152×4=608(which matches the output)
+
+**Percentage of Nonzero Weights: 2.631579%**
+
+This refers to the percentage of possible connections that are actually
+nonzero.
+
+The 608 existing connections make up 2.63% of the total possible
+connections.
+
+**Average Number of Links: 4**
+
+This confirms that each point has exactly 4 neighbors, as specified by k
+= 4.
+
+**Non-Symmetric Neighbors List**
+
+"Non-symmetric" means if point A considers point B a neighbor, point B
+might not consider point A a neighbor.
+
+This happens because k-nearest neighbor selection is directional:
+
+If point A is among point B’s closest neighbors, that doesn’t guarantee
+B is among A’s closest neighbors. This can create asymmetry in the
+neighbor list.
+
+### MORAN'S I TEST for Spatial Autocorrelation
+
+We perform Moran’s I test on the residuals to check for spatial
+autocorrelation, which helps determine whether a spatial model is
+necessary.
+
+```{r}
+# Ensure log-transformed variables exist
+meuse_clean$log_lead <- log(meuse_clean$lead + 1)  # Add 1 to avoid log(0)
+meuse_clean$log_cadmium <- log(meuse_clean$cadmium + 1)
+meuse_clean$log_copper  <- log(meuse_clean$copper + 1)
+meuse_clean$log_zinc    <- log(meuse_clean$zinc + 1)
+
+
+ols_model <- lm(log_lead ~ log_cadmium + log_copper + log_zinc + dist, data = meuse_clean)
+ols_residuals <- residuals(ols_model)
+
+# Perform Moran’s I test on residuals
+moran_test <- moran.test(ols_residuals, listw = lw)
+
+# Print results
+print(moran_test)
+
+
+```
+
+Understanding the Key Results \# Moran’s I statistic = 0.3703
+
+This value is positive, meaning that residuals are spatially clustered
+rather than randomly spread.
+
+If there were no spatial dependence, the expected Moran’s I would be
+close to zero, but here it is significantly above zero.
+
+**p-value = 6.911e-13 (Very Small)**
+
+The p-value is extremely small, far below the common 0.05 threshold.
+
+This means that the probability of observing this pattern by chance is
+almost zero, so we reject the null hypothesis of no spatial
+autocorrelation.
+
+In simpler terms, the clustering we see is statistically significant and
+not due to random variation.
+
+**Expectation = -0.0066**
+
+This is the expected Moran’s I value under the assumption of no spatial
+dependence.
+
+Moran’s I (0.3703) is much greater than this expected value confirms
+that spatial clustering is present. \# Variance = 0.0028
+
+The variance of Moran’s I tells us about the stability of the measure.
+
+How a Spatial Error Model Fixes the Problem Instead of assuming
+independent errors, it models how errors at one location are influenced
+by errors at nearby locations.
+
+This ensures that spatial dependence is accounted for, leading to more
+accurate parameter estimates and corrected standard errors.
+
+### Fitting a Spatial Error Model (SEM) to Account for Spatial Dependence
+
+Since Moran’s I test confirmed spatial autocorrelation in the OLS
+residuals, we fit a Spatial Error Model (SEM) using errorsarlm()
+
+```{r}
+library(spatialreg)
+
+# Fit a Spatial Error Model (SEM) to correct for spatial dependence
+sem_spatial <- errorsarlm(log_lead ~ log_cadmium + log_copper + log_zinc + dist, 
+                          data = meuse_clean, listw = lw)
+
+# Print model summary
+summary(sem_spatial)
+
+```
+
+#### OUTPUTS
+
+**Spatial dependence is confirmed (Lambda = 0.61, p \< 0.0001),**
+
+meaning the model correctly accounts for spatial effects.
+
+#The model fits well (AIC = -159.15 vs. -119.97 for OLS) → Lower AIC
+confirms better model performance.
+
+**Key predictors are significant (Zinc strongly increases lead, while
+cadmium has a negative effect).**
+
+Likelihood Ratio Test (LR = 41.176, p \< 1.4e-10) confirms this model is
+a much better fit than OLS.
+
+### Defining the Model Structure
+
+**What is Model Structure?**
+
+The model structure in SEM describes *how latent variables and observed
+variables relate to each other*.
+
+It is the theoretical foundation that guides which relationships we test
+in our model.
+
+**Measurement Model**
+
+Defines the relationship between latent variables and their observed
+indicators.
+
+**Structural Model**
+
+Defines the causal or predictive relationships between variables (both
+latent and observed).
+
+**How Do We Define the Model for meuse?**
+
+We use environmental pollution theory to specify our model:
+
+Pollution is a latent variable (not directly measured, but inferred).
+
+Cadmium, copper, and lead are observed indicators of pollution.
+
+Distance to the river (dist.m) may influence pollution (causal effect)
+
+#### MODEL
+
+we want to analyze how **pollution (latent variable**) is influenced by
+distance to the river, with pollution being measured by heavy metal
+concentrations (cadmium, copper, lead).
+
+```{r}
+# Load required libraries
+library(lavaan)
+library(spatialreg)  # Ensure this is loaded for spatial models
+
+# Step 1: Extract spatially corrected Pollution Scores from the Spatial Error Model
+meuse_clean$Pollution_score <- fitted(sem_spatial)
+
+# Step 2: Convert dataset to a standard format for SEM
+meuse_df <- as.data.frame(meuse_clean)
+
+# Step 3: Define the SEM model with the spatially adjusted Pollution Score
+model_spatial_sem <- '
+  # Measurement Model: Define Pollution using log-transformed heavy metals
+  Pollution =~ log_cadmium + log_copper + log_lead  
+
+  # Structural Model: Spatially adjusted Pollution Score influenced by distance
+  Pollution ~ dist
+'
+
+# Step 4: Fit the SEM model using the spatially corrected dataset
+fit_spatial_sem <- sem(model_spatial_sem, data = meuse_df)
+
+# Step 5: Show model summary with standardized estimates and fit measures
+summary(fit_spatial_sem, standardized = TRUE, fit.measures = TRUE)
+
+
+
+```
+
+**Key Findings**
+
+The model estimates how strongly each heavy metal contributes to
+Pollution using Standardized Factor Loadings (which range from 0 to 1,
+with higher values indicating stronger relationships). The results show:
+
+Log cadmium = 0.958 → Very strong relationship with Pollution Log copper
+= 0.945 → Also a strong contributor Log lead = 0.890 → Important, but
+slightly weaker than cadmium and copper
+
+#### Interpretation
+
+**Cadmium** is the strongest indicator of Pollution because it has the
+highest loading (0.958). This means that if cadmium levels increase, we
+are very confident that Pollution has increased.
+
+**Copper** is almost as strong as cadmium, with a loading of 0.945. This
+means copper pollution is also a good indicator of overall Pollution
+levels.
+
+**Lead** is slightly weaker (0.890) but still strongly related to
+Pollution. This suggests that while lead is important, it may be
+influenced by other environmental processes that are different from
+cadmium and copper.
+
+***Why This Matters***
+
+These high factor loadings confirm that heavy metal pollution is well
+captured using these three metals. This means the measurement model is
+valid, and **we can trust Pollution as a meaningful latent variable.**
+
+#### Structural Model: How Does Distance Affect Pollution?
+
+. Here, we examine how distance from the river (dist) influences
+Pollution.
+
+\*\* Key Findings \*\* The coefficient for distance (dist) is -2.473
+(standardized = -0.716, p \< 0.001).
+
+This is a strong negative effect, meaning that as distance increases,
+Pollution decreases.
+
+#### Interpretation
+
+Pollution is **highest** near the **river**. The negative coefficient
+means lead, cadmium, and copper concentrations are more severe in areas
+close to the river.
+
+Pollution levels **drop** significantly as you move **farther from the
+river**. The strong standardized effect (-0.716) suggests that distance
+explains a large portion of pollution variability.
+
+Possible explanation: If industries or human activities are dumping
+waste into the river, pollution could be concentrated near the water
+source. If contaminants are carried by river flow, they may be deposited
+in low-lying areas, leading to higher pollution levels near the
+riverbanks.
+
+**Conclusion:**
+
+Areas **closer** to the river are much **more polluted**, while
+pollution levels significantly decrease as you move away. **Distance
+plays a crucial role in explaining pollution distribution.** \# III.
+What is Spatial Data?
+
+# III. What is Spatial Data?
+
+Spatial data refers to any data that directly or indirectly represents a
+specific geographic location or area. It is commonly processed and
+analyzed using Geographic Information Systems (GIS) to help users across
+various industries understand geographic context, patterns, and
+relationships for analysis, communication, and decision-making.
+
+Also known as **geospatial data** or **geographic information**, spatial
+data typically represents physical objects—natural or manmade—within a
+geographic coordinate system. This system often uses **two-dimensional
+(2D) Cartesian coordinates (x, y)** or **latitude and longitude** to map
+locations. However, spatial data extends beyond simple coordinates; it
+can also include:
+
+-   **Geometric shapes** such as points, lines, and polygons that
+    represent different features.
+-   **Descriptive attributes** providing additional details about
+    spatial features (e.g., a river’s name or a building’s height).
+-   **Raster images**, such as satellite imagery or aerial photographs,
+    stored as a grid of pixels.
+
+Spatial data is collected from a variety of sources, including ground
+surveys, census studies, land records, satellite imagery, aerial
+photography, GPS receivers, drones, and wireless sensors. Analyzing this
+data provides insights into how geographic variables impact individuals,
+communities, and environments.
+
+------------------------------------------------------------------------
+
+## Components of Spatial Data
+
+-   **Geometry**: Defines the shape of an object using coordinates
+    (e.g., latitude/longitude for global data or x/y in a Cartesian
+    system for local data).
+-   **Topology**: Describes spatial relationships between features, such
+    as adjacency (neighboring polygons), connectivity (linked roads), or
+    containment (a lake within a park).
+-   **Attribute Data**: Contains descriptive information about spatial
+    features, such as a city’s population, a building’s height, or a
+    road’s speed limit.
+
+------------------------------------------------------------------------
+
+## How Does Spatial Data Work?
+
+### 1. **Data Collection**
+
+Spatial data is gathered through various methods, including:\
+- **Remote sensing** (satellite imagery, aerial photography).\
+- **GPS surveys** (positioning data from satellites).\
+- **Traditional surveying** (manual ground measurements).
+
+### 2. **Data Storage**
+
+Spatial data is stored in specialized formats, such as:\
+- **Shapefiles (SHP) and GeoJSON** for vector data (points, lines,
+polygons).\
+- **GeoTIFF** for raster data (gridded images).\
+- **Spatial databases** like PostgreSQL with PostGIS for large-scale
+storage and querying.
+
+### 3. **Data Analysis**
+
+GIS software and programming libraries facilitate spatial analysis. Some
+common tools include:\
+- **GIS applications** (e.g., ArcGIS, QGIS).\
+- **Programming libraries** (e.g., `sf` in R, `GeoPandas` in Python).\
+- **Operations like buffering, intersections, and spatial joins** for
+deeper insights.
+
+### 4. **Data Visualization**
+
+Spatial data is often visualized using:\
+- **GIS platforms** (ArcGIS, QGIS).\
+- **Data visualization libraries** (`Matplotlib` in Python, `ggplot2` in
+R).
+
+### 5. **Querying and Filtering**
+
+Spatial databases allow advanced queries based on geographic
+relationships, such as:\
+- Finding **all locations within a certain distance** of a point (e.g.,
+nearby hospitals).\
+- Identifying **shortest routes** between two locations using road
+networks.
+
+### 6. **Interoperability**
+
+To ensure compatibility across different platforms, spatial data follows
+industry standards like:\
+- **WMS (Web Map Service)** – shares map images over the web.\
+- **WFS (Web Feature Service)** – allows direct access to raw geographic
+features.
+
+------------------------------------------------------------------------
+
+## Use Cases of Spatial Data
+
+-   **Urban planning & infrastructure** – optimizing city layouts,
+    zoning, and development.
+-   **Environmental management** – tracking deforestation, climate
+    change, and conservation efforts.
+-   **Disaster response** – mapping flood zones, earthquake-prone areas,
+    and emergency evacuation routes.
+-   **Agriculture & land management** – monitoring crop health,
+    irrigation planning, and soil quality.
+-   **Transportation & logistics** – route optimization, traffic
+    management, and fleet tracking.
+
+------------------------------------------------------------------------
+
+## Characteristics of Spatial Data
+
+### 1. **Fundamentals**
+
+-   Spatial data inherently links information to geographic locations
+    via coordinates, addresses, or spatial identifiers.
+-   It is essential for analyzing patterns and relationships across
+    various fields, from environmental science to urban planning.
+
+### 2. **Core Spatial Attributes**
+
+-   **Location**: Defines where an object is, using:
+    -   **Points** (e.g., a landmark).
+    -   **Lines** (e.g., a road or river).
+    -   **Polygons** (e.g., a park or country boundary).
+-   **Scale**: Indicates the level of detail;
+    -   **Large-scale maps** (city-level) provide detailed information.
+    -   **Small-scale maps** (global) show broader patterns.
+-   **Coordinate Systems**:
+    -   Uses perpendicular x-y axes for positioning.
+    -   Ensures precise placement of spatial features.
+
+### 3. **Geometric Properties & Measurements**
+
+-   **Shape**: Determines how a spatial feature is analyzed (e.g.,
+    points for incidents, polygons for land parcels).
+-   **Area/Size**: Measures geographic extent (e.g., square meters for
+    parks).
+-   **Perimeter**: Defines boundary lengths (useful in environmental
+    studies and land management).
+
+### 4. **Spatial Relationships & Proximity**
+
+-   **Distance**: Calculates separation between objects (e.g., measuring
+    travel distance).
+-   **Neighborhood**: Identifies clusters or shared characteristics
+    (e.g., population density patterns).
+
+### 5. **Supplementary Characteristics**
+
+-   **Extent**: Defines the overall geographic coverage of a dataset.
+-   **Projection**: Converts the Earth's curved surface into a flat map
+    using mathematical transformations.
+
+# IV. Integrating Spatial Modelling with SEM
+
+## SPATIAL MODELLING TECHNIQUES
+
+Required packages
+
+```{r}
+
+library(spData)    # For spatial data examples
+library(sf)        # For handling spatial features
+library(dplyr)     # For data manipulation
+library(spdep)     # For spatial dependence
+library(spatialreg) # For spatial regression
+library(lavaan)    # For structural equation modeling
+library(ggplot2)   # For data visualization
+library(patchwork) # For combining plots
+```
+
+```{r}
+# data from spData
+data("nz")
+# convert to sf
+nz_sf <- st_as_sf(nz) %>% 
+  mutate(across(c(Population, Land_area), as.numeric)) %>% 
+  filter(!is.na(Median_income))
+
+head(nz_sf)
+```
+
+```{r basic-map, fig.width=8, fig.height=6}
+# Basic map of New Zealand showing median income
+ggplot(nz_sf) +
+  geom_sf(aes(fill = Median_income)) +
+  scale_fill_viridis_c("Median Income ($NZ)") +
+  theme_minimal() +
+  ggtitle("Median Income Across New Zealand Regions")
+```
+
+### Creating a Spatial Weights Matrix
+
+A **spatial weights matrix** quantifies geographic relationships between
+areas, based on the principle that "near things are more related than
+distant things." In this matrix, closer neighbors typically receive
+higher weights compared to more distant neighbors, reflecting their
+stronger influence on each other.
+
+```{r spatial-weights}
+# Create spatial weights matrix (Queen contiguity)
+nb <- poly2nb(nz_sf)  # Creates neighborhood list
+W <- nb2listw(nb, style = "W")  # Converts to weights list
+W
+
+# Queen
+plot(st_geometry(nz_sf), main = "Queen Contiguity Neighbors")
+plot(nb, st_coordinates(st_centroid(st_geometry(nz_sf))), add = TRUE, col = "blue")
+
+# Rook
+nb_rook <- poly2nb(nz_sf, queen = FALSE)  # Creates Rook contiguity neighborhood list
+plot(st_geometry(nz_sf), main = "Rook Contiguity Neighbors")
+plot(nb_rook, st_coordinates(st_centroid(st_geometry(nz_sf))), add = TRUE, col = "red")
+
+# Distance
+coords <- st_coordinates(st_centroid(st_geometry(nz_sf)))
+nb_dist <- dnearneigh(coords, 0, 200000)  # Neighbors within 200km
+
+plot(st_geometry(nz_sf), main = "Distance-Based Neighbors (200km)")
+plot(nb_dist, coords, add = TRUE, col = "green")
+
+
+
+
+```
+
+#### **Interpretation**
+
+Our spatial weights matrix for New Zealand's regions shows 16 regions
+with 46 nonzero links, representing approximately 18% connectivity
+between regions. Each region connects to roughly 3 others on average,
+with the matrix divided into 2 disjoint sub-graphs corresponding to the
+North and South Islands. The weights style is "W," indicating
+row-standardization where each row sums to 1, ensuring equal neighbor
+influence regardless of the number of neighbors.
+
+-   **S0 = 16**: The sum of all weights is 16, which is expected because
+    you have 16 regions and your weights are row-standardized (each row
+    sums to 1).
+
+-   **S1 = 12.51667**: This indicates the intensity of connections in
+    your weights matrix. Higher values suggest stronger or more numerous
+    connections.
+
+-   **S2 = 67.60556**: This suggests that some regions have more or
+    stronger connections than others, indicating an uneven distribution
+    of weights.
+
+### Spatial Lag Models (SLM)
+
+**Spatial dependence** refers to the statistical relationship between
+observations at different geographic locations. It means that the value
+of a variable at one location is related to the values of the same
+variable at nearby locations. For example, house prices in one
+neighborhood tend to be similar to prices in neighboring areas.
+
+A **spatial lag** is a weighted average of a variable's values in
+neighboring regions. It captures the influence of surrounding areas on
+the value of a variable at a specific location. The spatial lag is
+calculated using a spatial weights matrix that defines which regions are
+neighbors and how strongly they're connected.
+
+A **Spatial Autoregressive (SAR)** model is a regression model designed
+for geographic data where nearby locations influence each other. SAR
+models account for spatial dependence by incorporating a spatial lag of
+the dependent variable as a predictor in the regression. This allows the
+model to capture how the value in one location is affected by values in
+surrounding areas.
+
+The spatial weights matrix (W) is crucial in SAR models as it defines
+the spatial relationships between regions. It determines which areas are
+considered neighbors and how strongly they influence each other,
+directly affecting how the spatial lag is calculated and incorporated
+into the model.
+
+```{r sar-model}
+# Fit a Spatial Lag Model (SAR)
+sar_model <- lagsarlm(Median_income ~ Population + Land_area, 
+                      data = nz_sf, listw = W)
+summary(sar_model)
+```
+
+#### **Observation:**
+
+-   **Residuals** : Large range (-2,731.68 to 3,964.94) suggests
+    heterogeneity in model fit.
+
+-   **Coefficients** : Neither population (p=0.092) nor land area
+    (p=0.221) significantly predict median income at α=0.05.
+
+-   **Spatial Lag (Rho)** : Significant negative spatial autocorrelation
+    (ρ=−0.6415, p=0.044), indicating neighboring regions inversely
+    influence each other’s median incomes.
+
+-   **Model Fit** : Lower AIC (295.48) than the non-spatial linear model
+    (297.54) suggests spatial effects improve fit.
+
+#### **Interpretation:**
+
+1.  **Predictors** : Population and land area lack statistical
+    significance, implying they do not strongly explain variations in
+    median income after accounting for spatial effects.
+
+2.  **Spatial Autocorrelation** : The negative ρ implies a region’s
+    median income is inversely related to its neighbors’. This could
+    reflect competitive dynamics (e.g., economic decentralization,
+    resource competition) or measurement artifacts (e.g., edge effects
+    in W).
+
+3.  **Residual Variance** : High residual variance (σ2=2,841,200)
+    suggests unexplained factors (e.g., omitted variables,
+    nonlinearities) dominate.
+
+### **Spatial Error Model (SEM)**
+
+A **Spatial Error Model (SEM)** is a regression model that accounts for
+spatial dependence in the error terms rather than in the dependent
+variable itself. This means that while the primary relationships between
+variables are modeled traditionally, the model acknowledges that
+unobserved factors affecting the outcome may be spatially correlated.
+
+```{r sae-model}
+# Fit a Spatial Error Model (SAE)
+sae_model <- errorsarlm(Median_income ~ Population + Land_area, 
+                        data = nz_sf, listw = W)
+summary(sae_model)
+```
+
+#### **Observation:**
+
+-   **Residuals** : Slightly narrower range (-2,719.36 to 3,912.18)
+    compared to the lag model, but still substantial heterogeneity.
+
+-   **Coefficients** : Land area becomes marginally significant
+    (p=0.043), while population remains non-significant (p=0.342).
+
+-   **Spatial Error (Lambda)** : Strong negative spatial autocorrelation
+    (λ=−0.7717, Wald p=0.0029), though the LR test is marginally
+    non-significant (p=0.055).
+
+-   **Model Fit** : Slightly higher AIC (295.85) than the lag model
+    (295.48) but still lower than the non-spatial linear model (297.54).
+    Residual variance (σ2=2,705,000) is reduced compared to the lag
+    model.
+
+#### **Interpretation:**
+
+1.  **Predictors** : Land area now shows a weak significant positive
+    relationship with median income (p=0.043), suggesting larger regions
+    may have marginally higher incomes after adjusting for spatial
+    error. Population remains non-significant.
+
+2.  **Spatial Error** : The negative λ indicates spatial autocorrelation
+    in the errors, implying omitted variables with spatial structure
+    (e.g., regional policies, infrastructure) bias the model. The Wald
+    test strongly rejects no spatial error (p=0.003), but the LR test is
+    borderline (p=0.055), possibly due to small sample size.
+
+3.  **Model Comparison** : The error model fits slightly worse than the
+    lag model (higher AIC, lower log-likelihood), suggesting spatial
+    dependence in the dependent variable (lag model) is more appropriate
+    here.
+
+4.  **Residual Variance** : Reduced residual variance compared to the
+    lag model hints at better error correction, but unexplained
+    variation remains high
+
+### **Spatial Durbin Model (SDM)**
+
+A Spatial Durbin Model (SDM) is a more comprehensive spatial regression
+model that includes both spatial lags of the dependent variable and
+spatial lags of the independent variables. This means it accounts for
+spatial dependence in both the outcome and the predictors.
+
+The spatial weights matrix (W) is used to calculate spatial lags for
+both the dependent and independent variables. This allows the model to
+capture situations where the outcome in one region is influenced not
+only by its own characteristics and neighboring outcomes but also by the
+characteristics of neighboring regions.
+
+```{r sdm-model}
+# Fit a Spatial Durbin Model (SDM)
+sdm_model <- lagsarlm(Median_income ~ Population + Land_area, 
+                      data = nz_sf, listw = W, type = "mixed")
+summary(sdm_model)
+```
+
+#### **Interpretation:**
+
+-   **Residuals** : Smallest range (-2,375.60 to 3,419.52) among the
+    three models, suggesting improved fit.
+
+-   **Coefficients** :
+
+    -   **Direct effects** : Population is marginally significant
+        (p=0.045), while Land_area is not (p=0.696).
+
+    -   **Indirect effects (spatial lags)** : Lagged population is
+        negative but insignificant (p=0.541), while lagged land area
+        approaches significance (p=0.123).
+
+-   **Spatial Lag (Rho)** : Negative (ρ=−0.5338) but marginally
+    significant (Wald p=0.074, LR p=0.105).
+
+-   **Model Fit** : Best AIC (295.18) and lowest residual variance
+    (σ2=2,275,500) among all models, indicating superior performance.
+
+**Interpretation:**
+
+1.  **Direct Effects** :
+
+    -   A 1-unit increase in **population** is associated with a
+        \$0.0021 increase in median income (weakly significant at
+        α=0.10).
+
+    -   **Land_area** has no direct effect on median income.
+
+2.  **Indirect Effects** :
+
+    -   A 1-unit increase in neighboring regions’ **land area** is
+        weakly associated with a \$0.103 increase in median income
+        (p=0.123), suggesting spatial spillovers.
+
+    -   Neighboring regions’ **population** (lag.Population) has a
+        negative but non-significant indirect effect.
+
+3.  **Spatial Dynamics** :
+
+    -   The negative ρ implies that neighboring regions’ incomes
+        inversely influence a region’s own income (e.g., competition,
+        resource redistribution).
+
+    -   The marginal significance of ρ and lagged predictors highlights
+        uncertainty due to the small sample size (n=16).
+
+#### **Conclusion:**
+
+**Population** has a weak direct effect on income, but no significant
+spillover effects.
+
+**Land_area** influences income indirectly through neighboring regions,
+suggesting regional geographic or policy interdependencies.
+
+The model’s improved fit (lowest AIC) confirms the importance of
+accounting for spatial interactions in predictors, not just the outcome.
+
+### Model Selection
+
+#### Lagrange Multiplier Tests
+
+The **Lagrange Multiplier (LM) tests** are used to diagnose spatial
+dependence in the residuals of a linear model. These tests help
+determine whether a spatial model (e.g., SAR, SEM, or SDM) is necessary.
+The tests include:
+
+-   **RSerr**: Tests for spatial error dependence.
+
+-   **RSlag**: Tests for spatial lag dependence.
+
+-   **adjRSerr**: Adjusted test for spatial error dependence.
+
+-   **adjRSlag**: Adjusted test for spatial lag dependence.
+
+-   **SARMA**: Tests for both spatial error and lag dependence.
+
+```{r lm-tests}
+# Run LM tests on a regular linear model
+lm.LMtests(lm(Median_income ~ Population + Land_area, data = nz_sf), 
+           listw = W, test = "all")
+```
+
+**Interpretation**
+
+The RSerr test (p = 0.4415) shows no significant spatial error
+dependence, suggesting a spatial error model (SEM) is unnecessary. The
+RSlag test (p = 0.1531) also indicates no strong spatial lag dependence,
+meaning a spatial lag model (SAR) may not be needed. The adjRSerr test
+(p = 0.2292) confirms no spatial error dependence, reinforcing that an
+SEM is unnecessary. The adjRSlag test (p = 0.0889) is marginally
+significant, hinting at weak spatial lag dependence, which might justify
+using an SAR model. The SARMA test (p = 0.175) confirms no strong
+evidence of spatial error or lag dependence, suggesting spatial models
+may not be necessary.
+
+**Conclusion**
+
+The LM tests do not provide strong evidence of spatial dependence in the
+residuals (**RSerr**, **adjRSerr**) or the dependent variable
+(**RSlag**, **adjRSlag**). However, the marginally significant
+**adjRSlag test** suggests weak spatial lag dependence, which might
+justify using a spatial lag model (SAR) if spatial interactions are
+suspected. The **SARMA test** confirms that neither spatial error nor
+lag dependence is strongly present. If spatial dependence is
+theoretically expected, a conservative approach would be to use an SAR
+model, but a standard linear model may suffice given the weak evidence.
+
+#### AIC Comparison
+
+The **Akaike Information Criterion (AIC)** is used to compare the
+goodness of fit of different models, with lower values indicating better
+fit. Here, we compare three spatial models:
+
+-   **SAR (Spatial Lag Model)**
+
+-   **SAE (Spatial Error Model)**
+
+-   **SDM (Spatial Durbin Model)**
+
+```{r aic-comparison}
+# Compare models using AIC
+aic_values <- c(SAR = AIC(sar_model), 
+                SAE = AIC(sae_model), 
+                SDM = AIC(sdm_model))
+sort(aic_values)
+```
+
+**Interpretation**
+
+The **Akaike Information Criterion (AIC)** comparison shows that the
+**Spatial Durbin Model (SDM)** has the lowest AIC (**295.1809**),
+indicating it provides the best fit among the three models. The
+**Spatial Lag Model (SAR)** has the next lowest AIC (**295.4768**),
+suggesting it fits slightly worse than the SDM but better than the
+**Spatial Error Model (SAE)**. The SAE has the highest AIC
+(**295.8515**), indicating it provides the worst fit among the three
+models.
+
+**Conclusion**
+
+The **SDM** is the preferred model, as it has the lowest AIC and
+provides the best balance of fit and complexity. The **SAR** is a close
+second and could be considered if a simpler model is preferred. The
+**SAE** is the least preferred, as it has the highest AIC and provides
+the worst fit. The SDM is the best choice for modeling median income, as
+it accounts for both spatial dependence in the dependent variable and
+the independent variables, providing the best fit to the data.
+
+## INCORPORATING SPATIAL EFFECTS IN SEM
+
+**Spatial effects** refer to patterns or influences in data related to
+geographic location, where phenomena in one location can affect nearby
+locations due to proximity. These effects can include spatial dependence
+(values in one location relating to values in neighboring locations),
+spatial heterogeneity (variations across areas), and spatial spillover
+(characteristics affecting nearby locations).
+
+#### Approach 1: Pre-computed Spatial Lags in SEM
+
+```{r spatial-lag-calculation}
+# Calculate spatial lag of Median_income
+nz_sf$Median_income_lag <- lag.listw(W, nz_sf$Median_income)
+
+# Convert sf object to data frame for lavaan
+nz_df <- as.data.frame(st_drop_geometry(nz_sf))
+
+# Define SEM model with spatial lag
+sem_model <- '
+  # Latent variable for Regional Development
+  Regional_Development =~ Population + Land_area + Median_income
+  
+  # Use pre-computed spatial lag
+  Median_income ~ Regional_Development + Median_income_lag
+'
+
+# Fit SEM with spatial component
+sem_fit <- sem(sem_model, data = nz_df)
+summary(sem_fit, standardized = TRUE, fit.measures = TRUE)
+```
+
+**Interpretation**
+
+The model fit indices indicate that the current SEM does not fit the
+data well:
+
+-   **Chi-square Test**: The chi-square test statistic is **8.016** with
+    **1 degree of freedom** and a **p-value of 0.005**. A significant
+    p-value (typically, we want a non-significant p-value for good fit)
+    suggests that the model does not adequately represent the data.
+
+-   **Comparative Fit Index (CFI)**: The CFI is **0.328**, which is far
+    below the recommended threshold of **0.90** for a good fit.
+
+-   **Tucker-Lewis Index (TLI)**: The TLI is **-3.032**, which is also
+    far below the recommended threshold of **0.90**.
+
+-   **RMSEA**: The RMSEA is **0.662**, much higher than the recommended
+    threshold of **0.08**. The 90% confidence interval for RMSEA
+    (**0.297 to 1.119**) further confirms poor fit.
+
+-   **SRMR**: The SRMR is **0.208**, which is above the recommended
+    threshold of **0.08**, indicating poor fit.
+
+**Conclusion**: The model does not fit the data well, as indicated by
+the poor fit indices.
+
+The latent variable `Regional_Development` is defined by three
+indicators: `Population`, `Land_area`, and `Median_income`. However:
+
+-   The loadings for `Population` and `Land_area` are fixed at **1.000**
+    (for identification), and the loading for `Median_income` is
+    **0.000**. This suggests that `Median_income` does not contribute to
+    the latent variable.
+
+-   The standardized loadings for `Population` and `Land_area` are
+    **0.000**, indicating that these variables do not meaningfully
+    contribute to the latent variable.
+
+**Conclusion**: The latent variable `Regional_Development` is not
+well-defined by the indicators (`Population`, `Land_area`, and
+`Median_income`). This lack of meaningful contribution from the
+indicators further explains the poor model fit.
+
+#### Approach 2: Using Residuals from Spatial Models
+
+```{r spatial-sem-residuals}
+# Get fitted values and residuals from SAR model
+nz_sf$fitted_income <- fitted(sar_model)
+nz_sf$residual_income <- residuals(sar_model)
+nz_df <- as.data.frame(st_drop_geometry(nz_sf))  # Update dataframe
+
+# SEM with spatial components from residuals
+sem_model_alt <- '
+  # Latent variable for Regional Development
+  Regional_Development =~ Population + Land_area + residual_income
+  
+  # Structural model
+  Median_income ~ Regional_Development + fitted_income
+'
+
+sem_fit_alt <- sem(sem_model_alt, data = nz_df)
+summary(sem_fit_alt, standardized = TRUE)
+```
+
+**Interpretation**
+
+The model fit indices indicate severe issues with the current SEM:
+
+-   **Chi-square Test**: The chi-square test statistic is **613.269**
+    with **5 degrees of freedom** and a **p-value of 0.000**. This
+    highly significant p-value indicates that the model does not fit the
+    data at all.
+
+-   **No Other Fit Indices Provided**: While CFI, TLI, RMSEA, and SRMR
+    are not explicitly provided in this output, the extremely high
+    chi-square value and significant p-value alone are strong indicators
+    of poor model fit.
+
+**Conclusion**: The model does not fit the data well, as indicated by
+the extremely poor chi-square test result.
+
+The latent variable `Regional_Development` is defined by three
+indicators: `Population`, `Land_area`, and `residual_incom`. However:
+
+-   The loading for `Population` is fixed at **1.000** (for
+    identification), but its standardized loading is **0.000**,
+    indicating that it does not meaningfully contribute to the latent
+    variable.
+
+-   The loading for `Land_area` is **-0.092**, but its standardized
+    loading is **-0.000**, suggesting it also does not contribute to the
+    latent variable.
+
+-   The loading for `residual_incom` is **-0.000**, with a standardized
+    loading of **-0.000**, indicating no contribution to the latent
+    variable.
+
+**Conclusion**: The latent variable `Regional_Development` is not
+well-defined by its indicators (`Population`, `Land_area`, and
+`residual_incom`). None of the indicators meaningfully contribute to the
+latent variable.
+
+### **Fit Statistics**
+
+This is a statistic that evaluates model performance to determine which
+model better captures the spatial relationships in the data.
+
+-   **CFI (Comparative Fit Index)**: Values closer to 1 indicate better
+    fit.
+
+-   **RMSEA (Root Mean Square Error of Approximation)**: Values \< 0.08
+    indicate good fit.
+
+-   **AIC (Akaike Information Criterion)**: Lower values indicate better
+    fit.
+
+```{r compare-fit-stats}
+# Compare fit statistics
+fit_stats <- data.frame(
+  Model = c("SEM with Spatial Lag", "SEM with SAR residuals"),
+  CFI = c(fitMeasures(sem_fit)["cfi"], fitMeasures(sem_fit_alt)["cfi"]),
+  RMSEA = c(fitMeasures(sem_fit)["rmsea"], fitMeasures(sem_fit_alt)["rmsea"]),
+  AIC = c(fitMeasures(sem_fit)["aic"], fitMeasures(sem_fit_alt)["aic"])
+)
+print(fit_stats)
+```
+
+#### **SEM with Spatial Lag**
+
+-   **CFI**: **0.328** (very low, indicating poor fit).
+
+-   **RMSEA**: **0.662** (very high, indicating poor fit).
+
+-   **AIC**: **1102.883** (lower than the alternative model, but still
+    high).
+
+#### **SEM with SAR residuals**
+
+-   **CFI**: **0.0097** (extremely low, indicating very poor fit).
+
+-   **RMSEA**: **2.757** (extremely high, indicating very poor fit).
+
+-   **AIC**: **1385.547** (higher than the first model, indicating worse
+    fit).
+
+#### Interpretation
+
+-   **SEM with Spatial Lag**:
+
+    -   While this model has a lower AIC than the alternative, its CFI
+        and RMSEA values indicate **poor fit**.
+
+    -   The spatial lag component may not be sufficient to capture the
+        spatial dependence in the data.
+
+-   **SEM with SAR residuals**:
+
+    -   This model performs **worse**, with extremely low CFI, very high
+        RMSEA, and higher AIC.
+
+    -   Using residuals and fitted values from the SAR model does not
+        improve the model fit.
+
+Neither model fits the data well, but the **SEM with Spatial Lag** is
+slightly better than the **SEM with SAR residuals**. Both models likely
+suffer from misspecification or issues with the data.
+
+### Testing for Spatial Autocorrelation
+
+#### **Moran's I Test**
+
+-   **Moran's I** is a measure of spatial autocorrelation, indicating
+    whether nearby regions have similar or dissimilar values of a
+    variable.
+
+-   The test compares the observed spatial pattern to a random
+    distribution.
+
+-   **Null hypothesis**: No spatial autocorrelation (random spatial
+    distribution).
+
+-   **Alternative hypothesis**: Positive spatial autocorrelation
+    (clustering of similar values).
+
+```{r morans-i}
+# Moran's I test for spatial autocorrelation
+moran_result <- moran.test(nz_sf$Median_income, listw = W)
+print(moran_result)
+```
+
+**Interpretation**
+
+The **Moran's I statistic** of **-0.346** suggests **negative spatial
+autocorrelation**, meaning regions with high **Median_income** tend to
+be surrounded by regions with low **Median_income**, and vice versa.
+This could indicate a **spatial contrast pattern**. However, the
+**p-value (0.9204)** is not significant, meaning there is no strong
+evidence of spatial autocorrelation in **Median_income**.
+
+**Conclusion**
+
+There is no strong evidence of spatial autocorrelation in
+**Median_income**, so a **standard linear model** may be sufficient for
+analysis. However, the **negative spatial pattern** (though not
+significant) could still be explored further, especially if spatial
+interactions are theoretically expected.

@@ -1,0 +1,287 @@
+---
+title: "Spatial Modelling with SEM"
+author: "G1"
+date: "2025-03-09"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: united
+    highlight: tango
+    df_print: paged
+  pdf_document:
+    toc: true
+editor_options:
+  markdown:
+    wrap: 72
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+```
+
+# I. Spatial Analysis
+
+## Libraries
+
+```{r}
+library(sf)
+library(ggplot2)
+library(dplyr)
+library(spdep)
+library(spatialreg)
+library(car)
+
+```
+
+## Read Dataset
+
+```{r}
+nrb <- read.csv("/Users/stephen/MEGA/1. SCHOOL/3. Junior/1st Sem/STA3010 STATISTICAL MODELING/spartial/Combined_Data.csv")
+head(nrb)
+
+```
+
+## Dataset Summary and Conversion
+
+```{r}
+str(nrb)
+max(nrb$x_5)
+unique(nrb$x_6)
+unique(nrb$x_8)
+unique(nrb$x_9)
+
+# Define ordered levels for categorical variables
+ordlvl <- c("Very Low", "Low", "Medium", "High", "Very High")
+
+# Convert variables to appropriate types
+nrb$y_11 <- as.numeric(factor(nrb$y_11, levels = ordlvl))  # Access
+nrb$y_12 <- as.numeric(factor(nrb$y_12, levels = ordlvl))  # Openness
+nrb$y_13 <- as.numeric(factor(nrb$y_13, levels = ordlvl))  # Coping
+nrb$y <- as.numeric(factor(nrb$y, levels = ordlvl))        # Adoption
+nrb$x_1 <- as.numeric(nrb$X)                               # ICTComp
+nrb$x_2 <- as.numeric(nrb$X)                               # Trainedu
+nrb$x_3 <- as.numeric(nrb$X)                               # Mdigtech
+nrb$x_4 <- ifelse(nrb$x_4 == "Yes", 1, 0)                 # Newtech
+nrb$x_5 <- as.numeric(nrb$x_5)                            # Techemployees
+nrb$x_6 <- ifelse(nrb$x_6 == "Physical", 1, 
+                 ifelse(nrb$x_6 == "Online", 2, 3))       # Moperate
+nrb$x_7 <- as.numeric(nrb$x_7)                            # Unnamed
+nrb$x_8 <- as.numeric(nrb$x_8)                            # Fininstmain
+nrb$x_9 <- as.numeric(nrb$x_9)                            # Finbarrier
+
+```
+
+### Variables
+
+- y_11: Access to new technology (Access)
+- y_12: Openness, reception, utilization of new technology (Openness)
+- y_13: Coping with modern technology (Coping)
+- y: Adoption of New Technology (Adoption)
+- x_1: Competency in ICT (ICTComp)
+- x_2: Willingness to continuous training education (Trainedu)
+- x_3: Mastering digital transformation (Mdigtech)
+- x_4: Percentage of employees with new technology (Newtech)
+- x_5: Percentage of employees with digital skills (Techemployees)
+- x_6: Percentage of SMEs operating online (Moperate)
+- x_7: [Unnamed variable]
+- x_8: Financial Institutions as main financiers (Fininstmain)
+- x_9: Finance is the main barrier (Finbarrier)
+
+## Converting to sf Object
+
+```{r}
+names(nrb)[names(nrb) == "lat"] <- "latitude"
+names(nrb)[names(nrb) == "long"] <- "longitude"
+
+nrb_sf <- st_as_sf(nrb, coords = c("longitude", "latitude"), crs = 4326)
+head(nrb_sf)
+
+```
+
+## Loading Shapefile
+
+```{r}
+kenya_lvl3 <- st_read("/Users/stephen/MEGA/1. SCHOOL/3. Junior/1st Sem/STA3010 STATISTICAL MODELING/spartial/gadm41_KEN_shp/gadm41_KEN_2.shp")
+
+# Check available column names
+print(names(kenya_lvl3))
+
+# Filter for Nairobi subcounties
+nairobi_shp <- kenya_lvl3[kenya_lvl3$NAME_1 == "Nairobi", ]
+print(unique(nairobi_shp$NAME_1))  # Verify filter
+
+# Compute centroids for labeling
+nairobi_shp$centroid <- st_centroid(nairobi_shp$geometry)
+nairobi_shp$lon <- st_coordinates(nairobi_shp$centroid)[, 1]
+nairobi_shp$lat <- st_coordinates(nairobi_shp$centroid)[, 2]
+
+# Plot Nairobi Subcounties
+ggplot(data = nairobi_shp) +
+  geom_sf(fill = "lightblue", color = "black") +
+  geom_text(aes(x = lon, y = lat, label = NAME_2), size = 3, color = "red") +
+  ggtitle("Nairobi Subcounties with Names") +
+  theme_minimal()
+
+```
+
+## Combining Embakasi Subcounties
+
+```{r}
+# Merge all Embakasi subcounties
+nairobi_shp$NAME_2 <- ifelse(grepl("embakasi", nairobi_shp$NAME_2, ignore.case = TRUE), 
+                            "Embakasi", nairobi_shp$NAME_2)
+
+# Dissolve polygons
+nairobi_shp_updated <- nairobi_shp %>%
+  group_by(NAME_2) %>%
+  summarize(geometry = st_union(geometry), .groups = "drop")
+
+# Compute centroids
+nairobi_centroids <- st_centroid(nairobi_shp_updated) %>%
+  mutate(lon = st_coordinates(.)[,1], 
+         lat = st_coordinates(.)[,2])
+
+# Plot updated map
+ggplot(data = nairobi_shp_updated) +
+  geom_sf(fill = "lightblue", color = "black") +
+  geom_text(data = nairobi_centroids, aes(x = lon, y = lat, label = NAME_2), 
+            size = 4, color = "red") +
+  ggtitle("Updated Nairobi Subcounties (Merged Embakasi)") +
+  theme_minimal()
+
+```
+
+## Merging Shapefile and Dataset
+
+```{r}
+# Standardize names for merging
+nrb$ADM2_EN <- trimws(tolower(nrb$ADM2_EN))
+nairobi_shp_updated$NAME_2 <- trimws(tolower(nairobi_shp_updated$NAME_2))
+
+# Merge
+nrb_sf <- left_join(nairobi_shp_updated, nrb, by = c("NAME_2" = "ADM2_EN"))
+
+```
+
+## Check Missing Values
+
+```{r}
+sum(is.na(nrb_sf))
+sum(is.na(nrb))
+nrb_sf[apply(is.na(nrb_sf), 1, any), ]
+nrb_sf <- na.omit(nrb_sf)
+
+```
+
+# II. Spatial Weights Matrix
+
+```{r}
+# Queen contiguity
+nb <- poly2nb(nrb_sf)
+W <- nb2listw(nb, style = "W")
+W
+
+# Plot Queen
+plot(st_geometry(nrb_sf), main = "Queen Contiguity Neighbors")
+plot(nb, st_coordinates(st_centroid(st_geometry(nrb_sf))), add = TRUE, col = "blue")
+
+# Rook contiguity
+nb_rook <- poly2nb(nrb_sf, queen = FALSE)
+plot(st_geometry(nrb_sf), main = "Rook Contiguity Neighbors")
+plot(nb_rook, st_coordinates(st_centroid(st_geometry(nrb_sf))), add = TRUE, col = "red")
+
+# Distance-based (2km)
+coords <- st_coordinates(st_centroid(st_geometry(nrb_sf)))
+nb_dist <- dnearneigh(coords, 0, 2000)
+plot(st_geometry(nrb_sf), main = "Distance-Based Neighbors (2km)")
+plot(nb_dist, coords, add = TRUE, col = "green")
+
+```
+
+# III. Spatial Analysis
+
+## Moran's I Test
+
+```{r}
+moran.test(nrb_sf$y, listw = W)
+moran.test(nrb_sf$y_11, listw = W)
+moran.test(nrb_sf$y_12, listw = W)
+moran.test(nrb_sf$y_13, listw = W)
+
+```
+
+## Collinearity Check
+
+```{r}
+vif(lm(y_13 ~ x_1 + x_4 + x_5 + x_7 + x_8 + x_9, data = nrb_sf))
+
+```
+
+## Spatial Lag Model (SAR)
+
+```{r}
+sar_model <- lagsarlm(y_13 ~ x_1 + x_4 + x_5 + x_7 + x_8 + x_9, 
+                     data = nrb_sf, listw = W)
+summary(sar_model)
+
+```
+
+## Spatial Error Model (SEM)
+
+```{r}
+sae_model <- errorsarlm(y_13 ~ x_1 + x_4 + x_5 + x_7 + x_8 + x_9, 
+                       data = nrb_sf, listw = W)
+summary(sae_model)
+
+```
+
+## Spatial Durbin Model (SDM)
+
+```{r}
+sdm_model <- lagsarlm(y_13 ~ x_1 + x_4 + x_5 + x_7 + x_8 + x_9, 
+                     data = nrb_sf, listw = W, type = "mixed")
+summary(sdm_model)
+
+```
+
+# IV. Model Selection
+
+## Lagrange Multiplier Tests
+
+```{r}
+lm.LMtests(lm(y_13 ~ x_1 + x_4 + x_5 + x_7 + x_8 + x_9, data = nrb_sf), 
+          listw = W, test = "all")
+
+```
+
+## AIC Comparison
+
+```{r}
+aic_values <- c(SAR = AIC(sar_model), 
+                SEM = AIC(sae_model), 
+                SDM = AIC(sdm_model))
+sort(aic_values)
+
+```
+```
+
+### Key Improvements:
+1. Fixed syntax errors (e.g., misplaced brackets, missing commas)
+2. Standardized formatting and spacing
+3. Improved section headings and organization
+4. Added comments to clarify variable conversions
+5. Corrected variable names (e.g., "y13" to "y_13")
+6. Added meaningful section titles
+7. Fixed the VIF chunk syntax
+8. Clarified variable descriptions
+9. Changed "SAE" to "SEM" in section title to match content
+10. Removed redundant print() calls where unnecessary
+
+### Notes:
+- The variable `x_7` lacks a description in your original variable list
+- The conversions of `x_1`, `x_2`, and `x_3` all use `nrb$X`, which seems like a potential error - verify if these should reference different columns
+- The document assumes all referenced columns exist in the dataset
+
+This cleaned-up version should knit properly in RStudio, assuming all data files and variables exist as specified. Let me know if you need further adjustments!
